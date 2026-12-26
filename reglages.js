@@ -11,7 +11,7 @@ $('#g-liste').addEventListener('click',e=>{const b=e.target.closest('[data-oubli
 
 /* Import : chaque fichier bancaire passe par une fiche de contrôle avant d'être ajouté */
 let file=[],attente=null,fini=0,passe=0;
-const quitteDemo=()=>{if(memoire.demo)Object.assign(memoire,{ops:[],regles:{},choix:{},budgets:{},comptes:{},demo:false})};
+const quitteDemo=()=>{if(memoire.demo)Object.assign(memoire,{ops:[],regles:{},choix:{},budgets:{},objectifs:{},comptes:{},demo:false})};
 async function lance(F0){dit('Lecture…');fini=passe=0;const E=[],F=[];for(const f of F0)try{const t=new Uint8Array(await f.slice(0,4).arrayBuffer());if(t[0]===80&&t[1]===75&&!/\.xls/i.test(f.name))F.push(...await dezippe(f));else F.push(f)}catch(e){E.push(`${f.name} : ${e.message}`)}
   for(const f of F)try{
     if(f.size>3e7)throw new Error('ce fichier est trop lourd.');const t=await texteDe(f);if(/^PK|^\u00d0\u00cf/.test(t))throw new Error('c’est un fichier Excel. Choisis le format CSV à la banque, ou envoie-le à Claude.');
