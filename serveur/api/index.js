@@ -38,11 +38,11 @@ const actions = {
     const r = await banque('/auth', { access: { balances: true, transactions: true, valid_until: new Date(Date.now() + duree * 1000).toISOString() }, aspsp: { name: b.name, country: 'FR' }, state: etat, redirect_url: APP, psu_type: 'personal', language: 'fr' });
     return { url: r.url };
   },
-  /* Retour de la banque : liste des comptes, sans numéro complet */
+  /* Retour de la banque : comptes avec IBAN seulement (les cartes feraient doublon), sans numéro complet */
   async session({ code }) {
     if (!code || String(code).length > 2000) throw new Refus(400, 'RETOUR', 'Retour de la banque incomplet.');
     const s = await banque('/sessions', { code });
-    return { jusqua: s.access?.valid_until, comptes: (s.accounts || []).filter(c => c.uid).map(c => ({ uid: c.uid, num: (c.account_id?.iban || '').replace(/\s/g, '').slice(-6, -2), nom: String(c.name || c.details || c.product || 'Compte').slice(0, 60) })) };
+    return { jusqua: s.access?.valid_until, comptes: (s.accounts || []).filter(c => c.uid && c.account_id?.iban).map(c => ({ uid: c.uid, num: (c.account_id?.iban || '').replace(/\s/g, '').slice(-6, -2), nom: String(c.name || c.details || c.product || 'Compte').slice(0, 60) })) };
   },
   /* Opérations comptabilisées d'un compte */
   async operations({ uid, depuis }, req) {
