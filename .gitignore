@@ -4,3 +4,5 @@
 *.zip
 *.txt
 !LICENCE-outfit.txt
+*.png
+!icones/*.png
