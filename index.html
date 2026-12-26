@@ -22,8 +22,8 @@
 <div class="avis" id="rappel" hidden><p></p><button type="button" class="bt" data-va="sauver">Sauvegarder</button></div>
 <section class="tab" id="resume"><div class="duel" id="duel"></div>
 <div class="avis" id="retard" hidden><p></p></div>
-<div class="avis" id="a-classer" hidden><p></p><button type="button" class="bt" id="classer">Classer</button></div>
-<div><div class="tu" id="tuiles" style="margin:0"></div><p class="mu" id="entrees" style="margin-top:10px;font-size:15px" hidden></p></div>
+<div id="a-voir" hidden><h2>À voir</h2><div class="lignes" id="a-voir-liste"></div></div>
+<div><div class="tu" id="tuiles" style="margin:0"></div><p class="mu" id="salaire-dit" style="margin-top:10px;font-size:15px" hidden></p><p class="mu" id="entrees" style="margin-top:10px;font-size:15px" hidden></p></div>
 <div id="r-obj" hidden><div class="hd" style="align-items:center"><h2>Tes objectifs du mois</h2><button type="button" class="lien" data-tab="budgets">Modifier</button></div><div id="r-obj-liste"></div></div>
 <div><h2>Où va l'argent</h2><p class="mu">Touche une part du cercle pour la détailler.</p><div id="cercle"></div><div id="part" aria-live="polite"></div><div class="lignes" id="cats"></div></div>
 <div><h2>Au fil des jours</h2><p class="mu" id="cumul-dit"></p><div class="key" id="cumul-cle"></div><div class="ch" id="cumul"></div></div>
@@ -32,7 +32,7 @@
 <section class="tab" id="tendances" hidden>
 <div><h2>Dépenses mois par mois</h2><p class="mu" id="m-dit"></p><div class="ro" style="margin-top:10px"><select id="m-cat" aria-label="Catégorie du graphique"></select></div><div class="key" id="m-cle"></div><div class="ch" id="m-graphe"></div></div>
 <div><h2>Entrées, sorties, épargne</h2><div class="wrap"><table><thead><tr><th>Mois</th><th>Revenus</th><th>Dépenses</th><th>Épargne</th></tr></thead><tbody id="m-table"></tbody></table></div></div>
-<div><h2>Ce qui revient chaque mois</h2><p class="mu" id="r-dit"></p><div class="lignes" id="recurrents"></div></div></section>
+<div id="abos-bloc"><h2>Abonnements et prélèvements</h2><p class="mu" id="r-dit"></p><div id="recurrents"></div><div id="annuels"></div></div></section>
 <section class="tab" id="budgets" hidden><div><h2 id="b-titre"></h2><p class="mu">Écris un montant : le suivi démarre tout de suite. Efface-le pour retirer l'objectif.</p><div id="g-mois"></div></div>
 <div id="g-histo-bloc"><h2>Les mois précédents</h2><p class="mu">Avec tes objectifs actuels.</p><div class="wrap"><table><thead><tr><th>Mois</th><th>Dépenses</th><th>Épargne</th></tr></thead><tbody id="g-histo"></tbody></table></div></div>
 <div><h2>Tes projets d'épargne</h2><p class="mu" id="g-dit-projets"></p><div id="g-projets"></div><button type="button" class="bt" id="g-ajoute" style="margin-top:12px">Ajouter un projet</button></div>
@@ -43,6 +43,7 @@
 <section class="tab" id="reglages" hidden><p class="message" role="status" hidden></p>
 <div class="bloc" id="sauver"><h2>Sauvegarder</h2><p id="s-etat" class="mu"></p><p>Tout est enregistré sur cet appareil seulement. La sauvegarde est chiffrée avec ton mot de passe : range-la dans ton Drive.</p><form class="champs" id="s-form"><input type="password" id="s-1" autocomplete="new-password" placeholder="Mot de passe, 8 caractères ou plus" aria-label="Mot de passe de la sauvegarde"><input type="password" id="s-2" autocomplete="new-password" placeholder="Le même, pour vérifier" aria-label="Confirmer le mot de passe"><p>Personne ne peut retrouver ce mot de passe. Note-le en lieu sûr.</p><button type="submit" class="bt">Sauvegarder</button></form><p class="mu">Pour restaurer, importe la sauvegarde dans l'onglet Importer.</p></div>
 <div class="bloc"><h2>Partager à Claude</h2><p>Un fichier lisible avec tes opérations et ton classement, pour une analyse plus poussée. Il n'est pas chiffré : supprime-le ensuite.</p><button type="button" class="bt b2" id="pour-claude">Télécharger le fichier</button></div>
+<div class="bloc"><h2>Salaire de fin de mois</h2><label class="ligne-co"><input type="checkbox" id="r-salaire"><span>Un salaire reçu à partir du 25 compte pour le mois suivant, celui qu'il finance vraiment.</span></label></div>
 <div class="bloc"><h2>Classement appris</h2><p class="mu" id="g-dit"></p><div class="lignes" id="g-liste" style="width:100%"></div></div>
 <div class="bloc"><h2>Apparence</h2><div class="seg" style="width:100%" role="group" aria-label="Apparence"><button type="button" data-theme-choix="clair">Claire</button><button type="button" data-theme-choix="sombre">Bleu nuit</button><button type="button" data-theme-choix="auto">Automatique</button></div></div>
 <div class="bloc installer"><h2>Installer l'application</h2><button type="button" class="bt" hidden>Installer sur ce téléphone</button><p class="manuel">Dans Chrome, ouvre le menu ⋮ puis touche « Ajouter à l'écran d'accueil ».</p></div>

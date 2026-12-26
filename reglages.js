@@ -4,14 +4,14 @@ const regle=async(k,v)=>garde({reglages:{...memoire.reglages,[k]:v}},false).catc
 const jourL=t=>t?new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'jamais';
 function theme(){const t=memoire.reglages.theme||'clair',s=t==='sombre'||t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=s?'sombre':'clair';$('meta[name=theme-color]').content=s?'#0E3352':'#12456B';$$('[data-theme-choix]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeChoix===t))}
 function etatGeneral(){const plein=memoire.ops.length>0,r=memoire.reglages;$('#accueil').hidden=plein;$('#app').hidden=!plein;$('#demo').hidden=!memoire.demo;
-  const vieux=!memoire.demo&&r.modifie&&(!r.sauve||r.modifie>r.sauve)&&Date.now()-(r.sauve||r.premier||r.modifie)>7*864e5;$('#rappel').hidden=!vieux;$('#rappel p').textContent=r.sauve?'Ta dernière sauvegarde a plus d’une semaine.':'Tes données ne sont que sur cet appareil. Protège-les par une sauvegarde.';$('#s-etat').textContent='Dernière sauvegarde : '+jourL(r.sauve)+'.';
+  const vieux=!memoire.demo&&r.modifie&&(!r.sauve||r.modifie>r.sauve)&&Date.now()-(r.sauve||r.premier||r.modifie)>7*864e5;$('#rappel').hidden=!vieux;$('#rappel p').textContent=r.sauve?'Ta dernière sauvegarde a plus d’une semaine.':'Tes données ne sont que sur cet appareil. Protège-les par une sauvegarde.';$('#s-etat').textContent='Dernière sauvegarde : '+jourL(r.sauve)+'.';$('#r-salaire').checked=r.salaireDecale!==false;
   const G=Object.entries(memoire.regles).sort();$('#g-dit').textContent=G.length?'Touche une ligne pour l’oublier.':'Quand tu changes la catégorie d’un commerçant, l’application s’en souvient ici.';$('#g-liste').innerHTML=G.map(([k,c])=>`<button type="button" class="lg" data-oublie="${esc(k)}"><span class="nom">${esc(k)}</span><b>${nomCat(c)}</b></button>`).join('');theme()}
 document.addEventListener('donnees',etatGeneral);
 $('#g-liste').addEventListener('click',e=>{const b=e.target.closest('[data-oublie]');if(!b)return;const r={...memoire.regles};delete r[b.dataset.oublie];garde({regles:r}).catch(()=>dit('L’enregistrement a échoué.',true))});
 
 /* Import : chaque fichier bancaire passe par une fiche de contrôle avant d'être ajouté */
 let file=[],attente=null,fini=0,passe=0;
-const quitteDemo=()=>{if(memoire.demo)Object.assign(memoire,{ops:[],regles:{},choix:{},budgets:{},objectifs:{},comptes:{},demo:false})};
+const quitteDemo=()=>{if(memoire.demo)Object.assign(memoire,{ops:[],regles:{},choix:{},budgets:{},objectifs:{},abos:{},comptes:{},demo:false})};
 async function lance(F0){dit('Lecture…');fini=passe=0;const E=[],F=[];for(const f of F0)try{const t=new Uint8Array(await f.slice(0,4).arrayBuffer());if(t[0]===80&&t[1]===75&&!/\.xls/i.test(f.name))F.push(...await dezippe(f));else F.push(f)}catch(e){E.push(`${f.name} : ${e.message}`)}
   for(const f of F)try{
     if(f.size>3e7)throw new Error('ce fichier est trop lourd.');const t=await texteDe(f);if(/^PK|^\u00d0\u00cf/.test(t))throw new Error('c’est un fichier Excel. Choisis le format CSV à la banque, ou envoie-le à Claude.');
@@ -39,6 +39,7 @@ $('#s-form').addEventListener('submit',async e=>{e.preventDefault();if(refuseDem
   try{const f=new File([await chiffre(a)],`sauvegarde-depenses-${jourF()}.txt`,{type:'text/plain'});let envoi=false;if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});envoi=true}catch(x){if(x.name==='AbortError')return dit('')}if(!envoi)telecharge(f);$('#s-1').value=$('#s-2').value='';await regle('sauve',Date.now());dit(envoi?'Sauvegarde envoyée. Vérifie qu’elle est bien arrivée.':'Sauvegarde chiffrée dans tes téléchargements. Range-la dans Drive.')}catch{dit('La sauvegarde a échoué. Réessaie.',true)}});
 $('#pour-claude').addEventListener('click',()=>{if(!refuseDemo())telecharge(new File([exporte()],`depenses-pour-claude-${jourF()}.json`,{type:'application/json'}))});
 $('[data-va=sauver]').addEventListener('click',()=>{ouvre('reglages');$('#sauver').scrollIntoView()});
+$('#r-salaire').addEventListener('change',e=>regle('salaireDecale',e.target.checked));
 $$('[data-theme-choix]').forEach(b=>b.addEventListener('click',()=>regle('theme',b.dataset.themeChoix)));matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
 $('#effacer').addEventListener('click',()=>{if(refuseDemo())return;$('#confirme').hidden=false;$('#effacer').hidden=true;$('#non').focus()});$('#non').addEventListener('click',()=>{$('#confirme').hidden=true;$('#effacer').hidden=false});
 $('#oui').addEventListener('click',async()=>{try{await base.vider();location.reload()}catch{dit('L’effacement a échoué.',true)}});
