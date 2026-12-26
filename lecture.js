@@ -1,5 +1,5 @@
 /* Lecture des exports bancaires (CSV, OFX) et classement automatique. Tout se passe sur l'appareil. */
-const CATS={logement:['Logement et maison','d'],courses:['Courses','d'],transport:['Transport','d'],resto:['Restaurants et sorties','d'],enfant:['Enfant','d'],sante:['Santé','d'],loisirs:['Loisirs et voyages','d'],achats:['Achats','d'],abos:['Abonnements et télécom','d'],assurances:['Assurances et banque','d'],credits:['Crédits','d'],impots:['Impôts','d'],cadeaux:['Cadeaux et dons','d'],proches:['Virements à des proches','d'],retraits:['Retraits d’espèces','d'],aclasser:['À classer','?'],salaire:['Salaire','r'],revenus:['Autres revenus','r'],epargne:['Épargne et placements','e'],interne:['Entre mes comptes','n']};
+const CATS={logement:['Logement et maison','d'],courses:['Courses','d'],transport:['Transport','d'],resto:['Restaurants et sorties','d'],enfant:['Enfant','d'],sante:['Santé','d'],loisirs:['Loisirs et voyages','d'],achats:['Achats','d'],abos:['Abonnements et télécom','d'],assurances:['Assurances et banque','d'],credits:['Crédits','d'],impots:['Impôts','d'],cadeaux:['Cadeaux et dons','d'],proches:['Virements à des proches','d'],retraits:['Retraits d’espèces','d'],aclasser:['À classer','?'],salaire:['Salaire','r'],apports:['Apports au compte commun','r'],revenus:['Autres revenus','r'],epargne:['Épargne et placements','e'],interne:['Entre mes comptes','n']};
 const sansAccent=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
 const norme=s=>sansAccent(s).toUpperCase();
 const REGLES=[
@@ -24,12 +24,14 @@ const SURS=[['transport',/carburant|peage|parking/],['logement',/^energie/]];
 const INDICES=[['courses',/aliment|supermarch|courses/],['resto',/restaurant|bars/],['assurances',/assurance|frais banc|agios/],['sante',/sante|medec|pharma|optique/],['loisirs',/loisir|voyage|sport|culture|hebergement|divertissement|\bclub/],['transport',/transport|\bauto\b|vehicule|entretien - repar|taxi|metro/],['credits',/credit|emprunt/],['logement',/logement|habitation|maison(?!.*tele)|loyer|bricolage|mobilier|travaux/],['enfant',/scolar|garde d.enfant/],['abos',/abonnement|telephon|internet|multimedia/],['impots',/impot|taxe/],['cadeaux',/\bdons\b|cadeau/],['epargne',/epargne|placement/],['achats',/shopping|habillement|vetement|achat|equipement|electronique|livres|bien-etre|tabac|vie quotidienne/],['retraits',/retrait|especes/]];
 function classe(lib,montant,indice,nom,compte){
   const l=norme(lib),L=l+' '+norme(nom),i=sansAccent(indice).toLowerCase();
-  if(montant>0){if(/SALAIRE|\bPAIE\b|\bPAYE\b|REMUNERATION/.test(L))return 'salaire';if(/\bCAF\b|FRANCE TRAVAIL|POLE EMPLOI|DIVIDENDE|INTERETS/.test(L))return 'revenus'}
+  const avoir=/^AVOIR\b/.test(l),proche=/^VIR(EMENT)? ((INST|SEPA) (M|MR|MME|MLLE) |VIREMENT DE )/.test(l);
+  if(montant>0){if(/SALAIRE|\bPAIE\b|\bPAYE\b|REMUNERATION/.test(L))return 'salaire';if(/\bCAF\b|FRANCE TRAVAIL|POLE EMPLOI|DIVIDENDE|INTERETS|^REM(ISE)? CH/.test(L))return 'revenus';if(proche)return 'proches'}
   const virement=/^(VIR|VIREMENT)\b/.test(l),nomme=/^VIR(EMENT)? (SEPA|INST)/.test(l);
+  if(/^VIR(EMENT)? (VIREMENT )?(INTERNE )?DEPUIS\b/.test(l)){if(/DEPUIS (LE |MON )?(LIVRET|LDD|LEP|PEL|CEL)/.test(l))return 'epargne';if(compte==='commun'&&montant>0&&!/DEPUIS COMPTE (COURANT|COMMUN)/.test(l))return 'apports'}
   if(/^VIR(EMENT)? (VIREMENT )?(INTERNE )?DEPUIS\b/.test(l))return compte==='commun'&&montant<0?'aclasser':'interne';
-  if(montant<0)for(const [c,r] of SURS)if(r.test(i))return c;
+  if(montant<0||avoir)for(const [c,r] of SURS)if(r.test(i))return c;
   for(const [c,r] of REGLES)if(r.test(L)){if(nomme&&montant<0&&!['epargne','logement','impots','credits','assurances'].includes(c))continue;if(montant>0&&virement&&!['sante','epargne','assurances','impots'].includes(c))return 'revenus';return c}
-  if(i&&montant<0)for(const [c,r] of INDICES)if(r.test(i))return c;
+  if(i&&(montant<0||avoir))for(const [c,r] of INDICES)if(r.test(i))return c;
   return montant>0&&virement?'revenus':'aclasser'}
 /* Nom lisible du commerçant, sans date, numéro de carte ni référence */
 function nomDe(lib){
@@ -55,7 +57,7 @@ function lireCSV(t){
   if(col.date<0||col.lib<0||(col.mt<0&&col.deb<0&&col.cre<0))throw new Error('Je ne reconnais pas les colonnes de ce fichier. Envoie-le à Claude pour qu’il le prépare.');
   const ops=[];let rate=0;for(const l of R.slice(ih+1)){const date=lireDate(l[col.date]);let m=null;if(col.mt>=0)m=lireMontant(l[col.mt]);if(m==null&&(col.deb>=0||col.cre>=0)){const d=lireMontant(l[col.deb]),c=lireMontant(l[col.cre]);if(d||c)m=c?Math.abs(c):-Math.abs(d)}
     const lib=(l[col.lib]||'').replace(/\s+/g,' ');if(!date||m==null||!lib){if(date||m!=null&&l.length>2)rate++;continue}if(!m)continue;
-    ops.push({date,lib,montant:m,nom:/^(carte|prlv|vir|virement|retrait)\b/i.test(l[col.nom]||'')?'':l[col.nom]||'',indice:l[col.cat]||'',num:(l[col.cpt]||'').replace(/\W/g,'').slice(-4)})}
+    ops.push({date,lib,montant:m,nom:/^(carte|prlv|vir|virement|retrait|avoir)\b/i.test(l[col.nom]||'')?'':l[col.nom]||'',indice:l[col.cat]||'',num:(l[col.cpt]||'').replace(/\W/g,'').slice(-4)})}
   return {ops,rate}}
 function lireOFX(t){const v=(b,k)=>(b.match(new RegExp('<'+k+'>([^<\\r\\n]*)','i'))||[])[1]?.trim()||'',des=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'),ops=[];let rate=0;
   for(const p of t.split(/<STMTRS>|<CCSTMTRS>/i).slice(1)){const num=v(p,'ACCTID').slice(-4);for(const b of p.split(/<STMTTRN>/i).slice(1)){const date=lireDate(v(b,'DTPOSTED')),montant=lireMontant(v(b,'TRNAMT')),lib=des([v(b,'NAME'),v(b,'MEMO')].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' ')).replace(/\s+/g,' ');if(!date||montant==null||!lib){rate++;continue}if(montant)ops.push({date,lib,montant,nom:'',indice:'',num})}}

@@ -15,9 +15,11 @@ const ajoute=(N,plus={})=>garde({...plus,ops:[...memoire.ops,...N].sort((a,b)=>a
 let OPS=[],FIN=null;
 function calcule(){
   const L=memoire.ops.map(o=>({...o,cle:cleNom(o.nom)})),j=d=>Date.parse(d)/864e5,pris=new Set(),vir=o=>/\bVIR(EMENT)?\b/.test(norme(o.lib)),libre=o=>!memoire.choix[o.id];
-  const M=new Map();for(const o of L)if(o.montant>0&&libre(o)){const k=o.compte+o.montant;(M.get(k)||M.set(k,[]).get(k)).push(o)}
+  const M=new Map();for(const o of L)if(o.montant>0&&libre(o)&&!/DEPUIS (LIVRET|BOURSOBANK)|^VIR(EMENT)? ((INST|SEPA) (M|MR|MME|MLLE) |VIREMENT DE )/.test(norme(o.lib))){const k=o.compte+o.montant;(M.get(k)||M.set(k,[]).get(k)).push(o)}
   for(const o of L)if(o.montant<0&&libre(o)){const c=(M.get((o.compte==='commun'?'perso':'commun')+-o.montant)||[]).filter(x=>!pris.has(x.id)&&Math.abs(j(x.date)-j(o.date))<=4&&(vir(x)||vir(o))).sort((a,b)=>Math.abs(j(a.date)-j(o.date))-Math.abs(j(b.date)-j(o.date)))[0];if(c){pris.add(c.id);pris.add(o.id)}}
-  OPS=L.map(o=>{const c=memoire.choix[o.id]||(pris.has(o.id)&&'interne')||memoire.regles[o.cle]||o.cat||classe(o.lib,o.montant,o.indice,o.nom,o.compte),cat=CATS[c]?c:'aclasser',t=CATS[cat][1];return {...o,cat,type:t==='?'?(o.montant<0?'d':'r'):t}});
+  /* Virement parti du compte personnel sans arriver sur le compte commun, alors que ses entrées sont connues : il est allé vers l'épargne */
+  const cr=L.filter(o=>o.compte==='commun'&&o.montant>0),d1=cr[0]?.date,d2=L.findLast(o=>o.compte==='commun')?.date,versEp=o=>d1&&o.compte==='perso'&&o.montant<0&&o.date>=d1&&o.date<=d2&&/^VIR(EMENT)? (VIREMENT )?(INTERNE )?DEPUIS/.test(norme(o.lib));
+  OPS=L.map(o=>{const c=memoire.choix[o.id]||(pris.has(o.id)&&'interne')||(!memoire.regles[o.cle]&&versEp(o)&&'epargne')||memoire.regles[o.cle]||o.cat||classe(o.lib,o.montant,o.indice,o.nom,o.compte),cat=CATS[c]?c:'aclasser',t=CATS[cat][1];return {...o,cat,type:t==='?'?(o.montant<0?'d':'r'):t}});
   FIN=OPS.length?OPS.at(-1).date:null;document.dispatchEvent(new Event('donnees'))}
 
 /* Fichier préparé par Claude, ou sauvegarde */
