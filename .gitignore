@@ -1,0 +1,6 @@
+*.json
+*.csv
+*.ofx
+*.zip
+*.txt
+!LICENCE-outfit.txt
