@@ -1,5 +1,5 @@
 /* Pont privé entre l'application et la banque (Enable Banking, lecture seule). N'enregistre et n'affiche aucune opération. */
-import { createSign, createHash, timingSafeEqual } from 'node:crypto';
+import { createSign, createPrivateKey, createHash, timingSafeEqual } from 'node:crypto';
 
 const APP = 'https://elliotvnd-dotcom.github.io/Suivi-depenses/';
 const BASE = process.env.EB_BASE || 'https://api.enablebanking.com';
@@ -14,11 +14,18 @@ function autorise(req) {
   if (attendu.length < 20 || !process.env.ENABLE_APP_ID || !process.env.ENABLE_CLE) throw new Refus(503, 'REGLAGES', 'Le serveur n’est pas fini de régler : vérifie les trois variables dans Vercel.');
   if (!timingSafeEqual(empreinte(req.headers.get('x-code') || ''), empreinte(attendu))) throw new Refus(401, 'CODE', 'Code d’accès incorrect.');
 }
+/* Relit la clé même si le collage a supprimé les retours à la ligne ou les lignes BEGIN et END */
+function clePrivee() {
+  const brut = process.env.ENABLE_CLE.replace(/\\[rn]/g, '\n'), type = brut.match(/-+\s*BEGIN ([A-Z ]+?)\s*-+/)?.[1] || '';
+  if (/CERTIFICATE|PUBLIC/.test(type)) throw new Refus(503, 'CLE', 'ENABLE_CLE contient un certificat ou une clé publique. Il faut la clé privée, le fichier .pem téléchargé à la création de l’application.');
+  const der = Buffer.from(brut.replace(/-+\s*(BEGIN|END)[A-Z ]*-+/g, '').replace(/[^A-Za-z0-9+/=]/g, ''), 'base64');
+  for (const t of ['pkcs8', 'pkcs1']) try { return createPrivateKey({ key: der, format: 'der', type: t }); } catch {}
+  throw new Refus(503, 'CLE', der.length < 600 ? 'La clé ENABLE_CLE est incomplète : colle tout le contenu du fichier .pem.' : 'La clé ENABLE_CLE est illisible : recopie tout le contenu du fichier .pem.');
+}
 function jeton() {
   const t = Math.floor(Date.now() / 1000), id = process.env.ENABLE_APP_ID.trim();
   const corps = `${b64({ typ: 'JWT', alg: 'RS256', kid: id })}.${b64({ iss: 'enablebanking.com', aud: 'api.enablebanking.com', iat: t - 5, exp: t + 600 })}`;
-  try { return `${corps}.${createSign('RSA-SHA256').update(corps).sign(process.env.ENABLE_CLE.replace(/\\n/g, '\n').trim(), 'base64url')}`; }
-  catch { throw new Refus(503, 'CLE', 'La clé ENABLE_CLE est illisible : colle tout le fichier .pem, avec les lignes BEGIN et END.'); }
+  return `${corps}.${createSign('RSA-SHA256').update(corps).sign(clePrivee(), 'base64url')}`;
 }
 async function banque(chemin, corps, psu) {
   const r = await fetch(BASE + chemin, { method: corps ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + jeton(), ...(corps ? { 'Content-Type': 'application/json' } : {}), ...psu }, body: corps ? JSON.stringify(corps) : undefined, signal: AbortSignal.timeout(45000) });
