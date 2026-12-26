@@ -1,4 +1,7 @@
 *.json
+!serveur/*.json
+*.pem
+.env*
 *.csv
 *.ofx
 *.zip
