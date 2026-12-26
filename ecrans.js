@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const F0=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}),F2=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}),eur=c=>F0.format(Math.round(c/100)||0)+'\u00a0€',eur2=c=>F2.format(c/100)+'\u00a0€',pluriel=(n,m)=>`${n} ${m}${n>1?'s':''}`;
 const jr=s=>new Date(s+'T12:00:00Z'),iso=d=>d.toISOString().slice(0,10),plus=(s,n)=>{const d=jr(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)},ecart=(a,b)=>Math.round((jr(b)-jr(a))/864e5),dt=(s,o)=>jr(s).toLocaleDateString('fr-FR',{timeZone:'UTC',...o}),court=s=>dt(s,{day:'numeric',month:'short'}),maj=s=>s[0].toUpperCase()+s.slice(1);
-const etat={tab:'resume',compte:'tout',vue:'mois',ref:null,cat:'',q:'',n:80,seul:false,mcat:''};
+const etat={tab:'resume',compte:'tout',vue:'mois',ref:null,cat:'',q:'',n:80,seul:false,mcat:'',part:''};
 const NOMC={commun:'Commun',perso:'Personnel'};
 function periode(ref,vue=etat.vue){let du,au,nom;if(vue==='semaine'){du=plus(ref,-((jr(ref).getUTCDay()+6)%7));au=plus(du,6);nom=`${court(du)} – ${court(au)}`}else if(vue==='mois'){du=ref.slice(0,8)+'01';au=plus(plus(du,31).slice(0,8)+'01',-1);nom=maj(dt(du,{month:'long',year:'numeric'}))}else{du=ref.slice(0,4)+'-01-01';au=ref.slice(0,4)+'-12-31';nom=ref.slice(0,4)}return {du,au,nom}}
 const avant=(p,vue=etat.vue)=>periode(plus(p.du,-1),vue);
@@ -19,6 +19,22 @@ function bulle(el,n,pos,texte){const t=document.createElement('div');t.className
 const cadre=(W,H,T,y,g)=>T.map(v=>`<line x1="${g}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--cds-chart-grid)"/><text x="${g-8}" y="${y(v)+4}" text-anchor="end">${axe(v)}</text>`).join('');
 const VISE=(h,b)=>`<line class="vise" y1="${h}" y2="${b}" stroke="var(--cds-chart-reference)" stroke-dasharray="3 3" style="display:none"/>`;
 
+/* Répartition en cercle : chaque catégorie garde sa couleur d'une période à l'autre ; les plus petites sont réunies dans « Autres » */
+const TEINTE=['logement','courses','transport','achats','loisirs','enfant','abos','resto'],teinte=c=>c==='aclasser'?'var(--t-aclasser)':TEINTE.includes(c)?`var(--t${TEINTE.indexOf(c)+1})`:'var(--t-autres)';
+function cercle(A,C,d){
+  const pos=C.filter(c=>c[1]>0),tot=pos.reduce((s,c)=>s+c[1],0),el=$('#cercle');if(!tot){el.innerHTML=$('#part').innerHTML='';return}
+  const P=pos.filter(([c])=>teinte(c)!=='var(--t-autres)').map(([c,v])=>({c,v,nom:nomCat(c),L:[c]})),R=pos.filter(([c])=>teinte(c)==='var(--t-autres)');
+  if(R.length===1)P.push({c:R[0][0],v:R[0][1],nom:nomCat(R[0][0]),L:[R[0][0]]});P.sort((a,b)=>b.v-a.v);if(R.length>1)P.push({c:'autres',v:R.reduce((s,r)=>s+r[1],0),nom:'Autres',L:R.map(r=>r[0])});
+  const S=P.find(p=>p.c===etat.part);if(!S)etat.part='';
+  const pc=v=>{const x=100*v/tot;return x<1?'moins de 1 %':Math.round(x)+' %'},pt=(r,a)=>`${(150+r*Math.sin(a)).toFixed(2)} ${(150-r*Math.cos(a)).toFixed(2)}`,T=2*Math.PI;let a=0;
+  const arcs=P.map(p=>{const w=p.v/tot*T,a0=a,a1=a+=w,b=Math.min(a1,a0+T-.0001),g=w>.05&&P.length>1,sel=S===p,r=sel?143:134,q=86,m=(a0+a1)/2,x=`<path role="button" tabindex="0" data-part="${p.c}" aria-pressed="${sel}" aria-label="${p.nom}, ${eur(p.v)}, ${pc(p.v)}" class="${S&&!sel?'loin':''}" fill="${teinte(p.L[0])}" d="M${pt(r,a0)}A${r} ${r} 0 ${w>Math.PI?1:0} 1 ${pt(r,b)}L${pt(q,b)}A${q} ${q} 0 ${w>Math.PI?1:0} 0 ${pt(q,a0)}Z"/>`;
+    return x+(p.v/tot>=.08?`<text class="pc${['achats','resto','courses','loisirs','aclasser','transport'].includes(p.L[0])?' fonce':''}" x="${pt(110,m).split(' ')[0]}" y="${+pt(110,m).split(' ')[1]+5}" text-anchor="middle">${Math.round(100*p.v/tot)} %</text>`:'')}).join('');
+  el.innerHTML=`<svg viewBox="0 0 300 300" role="group" aria-label="Répartition des dépenses">${arcs}</svg><div class="milieu"><span>${S?S.nom:'Dépenses'}</span><strong>${eur(S?S.v:d)}</strong><span>${S?pc(S.v)+' du total':'touche une part'}</span></div>`;
+  if(!S){$('#part').innerHTML='';return}
+  const O=A.filter(o=>o.type==='d'&&S.L.includes(o.cat)),G={};for(const o of O){const k=G[o.cle]??={nom:o.nom,v:0,n:0};k.v-=o.montant;k.n++}
+  const top=Object.values(G).sort((x,y)=>y.v-x.v).slice(0,5);
+  $('#part').innerHTML=`<div class="carte-p"><h3><i class="pt" style="background:${teinte(S.L[0])}"></i>${S.nom}</h3><div class="lignes">${S.c==='autres'?R.map(([c,v])=>`<button type="button" class="lg" data-cat="${c}"><span class="nom">${nomCat(c)}</span><b>${eur(v)}</b></button>`).join(''):top.map(t=>`<div class="lg"><span class="nom">${esc(t.nom)}</span><b>${eur(t.v)}</b><small>${pluriel(t.n,'opération')}</small></div>`).join('')}</div>${S.c==='autres'?'':`<button type="button" class="bt" data-cat="${S.c}">Voir ${O.length>1?'les '+O.length+' opérations':'l’opération'}</button>`}</div>`}
+const choisitPart=c=>{etat.part=etat.part===c?'':c;dessine();$(`[data-part="${c}"]`)?.focus({preventScroll:true})};
 function resume(){
   const L=du(),p=periode(etat.ref),q=avant(p),A=entre(L,p.du,p.au),encours=FIN<p.au&&FIN>=p.du,n=ecart(p.du,encours?FIN:p.au),finQ=encours?[plus(q.du,n),q.au].sort()[0]:q.au,B=entre(L,q.du,finQ),d=dep(A),e=dep(B),connu=debuts().every(x=>x<=plus(q.du,3));
   $('#p-nom').textContent=p.nom;$('#total').textContent=eur(d);
@@ -28,7 +44,8 @@ function resume(){
   const r=somme(A,'r'),ep=-somme(A,'e'),it=somme(A,'n'),se=sansEntrees(p),T=se.length?[[ep<0?'Repris sur l’épargne':'Mis de côté',Math.abs(ep)]]:[['Revenus',r],[ep<0?'Repris sur l’épargne':'Mis de côté',Math.abs(ep)]];if(etat.compte!=='tout'&&it)T.push([it>0?'Reçu de tes autres comptes':'Viré vers tes autres comptes',Math.abs(it)]);if(!se.length)T.push(['Reste',r+it-d-ep]);$('#entrees').hidden=!se.length;$('#entrees').textContent=se.length?`Les entrées d’argent ${se.length>1?'des deux comptes':'du compte '+NOMC[se[0]].toLowerCase()} ${premiere(se[0])?'ne sont connues qu’à partir du '+dt(premiere(se[0]),{day:'numeric',month:'long',year:'numeric'}):'manquent dans tes exports'}. Le reste ne peut pas être calculé sur cette période.`:'';
   $('#tuiles').innerHTML=T.map(([a,b])=>`<div><span>${a}</span><strong>${eur(b)}</strong></div>`).join('');
   const C=parCat(A),mx=Math.max(1,...C.map(c=>c[1])),P=Object.fromEntries(parCat(B));
-  $('#cats').innerHTML=C.length?C.map(([c,v])=>`<button type="button" class="lg" data-cat="${c}"><span class="nom">${nomCat(c)}</span><b>${eur(v)}</b><small>${d>0&&v>0?Math.round(100*v/d)+' % du total':''}</small><small>${P[c]&&connu?Math.abs(v-P[c])<100?'stable':`${v>=P[c]?'+':'−'}${eur(Math.abs(v-P[c]))}`:''}</small><div class="brr"><i style="width:${Math.max(0,100*v/mx)}%"></i></div></button>`).join(''):'<p class="vide-p">Aucune dépense sur cette période.</p>';
+  cercle(A,C,d);const positif=C.reduce((s,c)=>s+Math.max(0,c[1]),0);
+  $('#cats').innerHTML=C.length?C.map(([c,v])=>`<button type="button" class="lg" data-cat="${c}"><span class="nom"><i class="pt" style="background:${teinte(c)}"></i>${nomCat(c)}</span><b>${eur(v)}</b><small>${v>0?Math.round(100*v/positif)+' % du total':'remboursé plus que dépensé'}</small><small>${P[c]&&connu?Math.abs(v-P[c])<100?'stable':`${v>=P[c]?'+':'−'}${eur(Math.abs(v-P[c]))}`:''}</small><div class="brr"><i style="width:${Math.max(0,100*v/mx)}%;background:${teinte(c)}"></i></div></button>`).join(''):'<p class="vide-p">Aucune dépense sur cette période.</p>';
   $('#grosses').innerHTML=A.filter(o=>o.type==='d'&&o.montant<0).sort((a,b)=>a.montant-b.montant).slice(0,5).map(ligne).join('')||'<p class="vide-p">Rien à afficher.</p>';
   const K=A.filter(o=>o.cat==='aclasser').length;$('#a-classer').hidden=!K;$('#a-classer p').textContent=`${pluriel(K,'opération')} à classer.`;
   const D=['commun','perso'].map(c=>[c,OPS.findLast(o=>o.compte===c)?.date]).filter(x=>x[1]).sort((a,b)=>a[1]<b[1]?-1:1),ret=D.length>1&&ecart(D[0][1],D[1][1])>6;$('#retard').hidden=!ret;if(ret)$('#retard p').textContent=`Le compte ${NOMC[D[0][0]].toLowerCase()} s’arrête au ${court(D[0][1])}, l’autre au ${court(D[1][1])}. Les totaux sont incomplets.`;
@@ -83,6 +100,8 @@ function dessine(){if(!OPS.length||$('#app').hidden)return;etat.ref=etat.ref||FI
   ({resume,operations,tendances,budgets,importer})[t]?.()}
 function ouvre(t,garder){if(!TITRES[t])t='resume';etat.tab=t;if(!garder){etat.cat='';etat.q='';$('#q').value=''}etat.n=80;$$('.tab').forEach(s=>{s.hidden=s.id!==t});$$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));dessine();scrollTo(0,0)}
 
+$('#cercle').addEventListener('click',e=>{const p=e.target.closest('[data-part]');if(p)choisitPart(p.dataset.part);else if(etat.part)choisitPart(etat.part)});
+$('#cercle').addEventListener('keydown',e=>{const p=e.target.closest('[data-part]');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();choisitPart(p.dataset.part)}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.tab)ouvre(d.tab);else if(d.compte){etat.compte=d.compte;dessine()}else if(d.vue){etat.vue=d.vue;dessine()}
   else if(d.pas){const p=periode(etat.ref);etat.ref=d.pas<0?avant(p).au:[plus(p.au,1),FIN].sort()[0];if(d.pas<0&&etat.ref<OPS[0].date)etat.ref=OPS[0].date;etat.n=80;dessine()}
